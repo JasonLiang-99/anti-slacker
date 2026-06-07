@@ -1,0 +1,61 @@
+# OpenClaw AntiSlacker Skill - Git Ignore Rules
+# https://gitee.com/JohnsonSL/anti-slacker
+
+# ── Python ────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+*.egg
+dist/
+build/
+*.manifest
+*.spec
+
+# ── Node.js (if any) ─────────────────────────────────
+node_modules/
+package-lock.json
+yarn.lock
+npm-debug.log
+
+# ── Operating System ─────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# ── IDE / Editor ─────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings/
+
+# ── OpenClaw Runtime Files (DO NOT commit) ───────────
+# These are generated at runtime and contain local paths
+*.log
+anti-slacker-state.json
+emotional-anchor-state.json
+sessions_cache.db
+
+# ── Test Artifacts ───────────────────────────────────
+test-*.png
+test-*.html
+test-*.json
+
+# ── Temporary Files ──────────────────────────────────
+tmp/
+temp/
+*.tmp
+*.bak
+
+# ── Secrets / Config (if needed) ─────────────────────
+# .env
+# config.local.json
