@@ -1,0 +1,28 @@
+{
+  "gateway": {
+    "url": "http://localhost:XXXXX",
+    "port": null,
+    "restart_command": "cd ${OPENCLAW_DIR} && ${NODE_EXE} ${OPENCLAW_DIR}/node_modules/openclaw/openclaw.mjs gateway run --port ${GATEWAY_PORT} --verbose"
+  },
+  "browser": {
+    "cdp_url": "http://localhost:XXXXX/json/version",
+    "cdp_port": null
+  },
+  "guardian": {
+    "interval_seconds": 30,
+    "status_port": 0,
+    "max_retry": 3,
+    "idle_threshold_minutes": 5,
+    "error_loop_threshold": 3,
+    "empty_output_threshold": 3
+  },
+  "paths": {
+    "openclaw_dir": "${OPENCLAW_DIR}",
+    "node_exe": "${NODE_EXE}",
+    "state_file": "~/.openclaw/anti-slacker-state.json",
+    "ui_state_file": "~/.openclaw/emotional-anchor-state.json"
+  },
+  "timezone": {
+    "tz_offset_hours": 8
+  }
+}

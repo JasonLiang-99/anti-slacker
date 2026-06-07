@@ -1,0 +1,93 @@
+# AntiSlacker Guardian 工作流程
+
+```mermaid
+flowchart TD
+    A([Guardian 启动]) --> B["每 30 秒扫描一次"]
+    B --> C{Gateway 进程<br/>是否存活？}
+
+    %% ── 进程掉线分支 ──
+    C -- "❌ 掉线" --> D["🚨 检测到掉线<br/>status=down"]
+    D --> E["自动执行 restart_gateway()<br/>后台启动 Gateway"]
+    E --> F["等待最多 60 秒<br/>轮询自动检测到的 Gateway 端口"]
+    F --> G{恢复？}
+    G -- "✅ 恢复" --> H["status=recovering<br/>fix_count=0"]
+    G -- "❌ 超时" --> I["status=down<br/>下轮继续检查"]
+    H --> B
+    I --> B
+
+    C -- "✅ 存活" --> J{API 响应？<br/>CDP 可用？}
+
+    %% ── 摸鱼检测分支 ──
+    J -- "正常" --> K["status=normal<br/>fix_count 递减"]
+    K --> B
+
+    J -- "异常" --> L["detect_slacking()<br/>判定摸鱼类型"]
+    L --> M{连续失败<br/>≥ 3 次？}
+
+    M -- "否（<3 次）" --> N["执行 execute_fix()<br/>按类型修复"]
+    N --> O{修复成功？}
+    O -- "✅ 成功" --> P["status=normal<br/>fix_count=0<br/>触发 emotional_anchor()"]
+    O -- "❌ 失败" --> Q["fix_count += 1<br/>记录失败历史"]
+    P --> B
+    Q --> B
+
+    M -- "✅ 是（≥3 次）" --> R["🚨 连续 3 次修复失败<br/>status=restarting"]
+    R --> S["自动执行 restart_gateway()"]
+    S --> T["等待 Gateway 恢复<br/>最多 60 秒"]
+    T --> U{恢复？}
+    U -- "✅ 恢复" --> V["fix_count=0<br/>status=recovering"]
+    U -- "❌ 超时" --> W["status=down<br/>下轮继续检查"]
+    V --> B
+    W --> B
+
+    %% ── 摸鱼类型说明 ──
+    subgraph fix ["修复策略映射"]
+        direction LR
+        idle["idle<br/>空闲超时"] --> inj["inject_message<br/>注入继续指令"]
+        err["error_loop<br/>报错死循环"] --> ses["reset_session<br/>重置会话"]
+        bs["browser_stuck<br/>浏览器卡死"] --> rb["reset_browser<br/>重置 CDP 连接"]
+        fr["fake_response<br/>模型假响应"] --> sw["switch_model<br/>切换模型"]
+        dl["dead_loop<br/>空转轮询"] --> inj2["inject_message"]
+    end
+
+    style A fill:#4ade80,color:#000
+    style C fill:#fbbf24,color:#000
+    style J fill:#fbbf24,color:#000
+    style M fill:#f87171,color:#000
+    style R fill:#f87171,color:#000
+    style D fill:#f87171,color:#000
+    style E fill:#60a5fa,color:#000
+    style S fill:#60a5fa,color:#000
+    style N fill:#60a5fa,color:#000
+    style P fill:#4ade80,color:#000
+    style G fill:#4ade80,color:#000
+    style U fill:#4ade80,color:#000
+```
+
+## 三层防护机制
+
+| 层级 | 检测内容 | 动作 |
+|------|----------|------|
+| **L1：进程存活** | 自动检测到的 Gateway 端口是否监听 | 掉线立即重启，等待 60 秒确认恢复 |
+| **L2：摸鱼检测** | idle/error_loop/browser_stuck/fake_response/dead_loop | 按类型自动修复，最多重试 3 次 |
+| **L3：连续失败熔断** | 同一类型连续 3 次修复失败 | 自动重启 Gateway，彻底重置状态 |
+
+## 摸鱼类型 vs 修复策略
+
+| 摸鱼类型 | 触发条件 | 修复动作 |
+|----------|----------|----------|
+| `idle` | 最后日志超过 `IDLE_THRESHOLD_MINUTES` | 注入 "continue your task silently" 消息 |
+| `error_loop` | 最近 10 条日志中有≥3 条同类 ERROR | 重置当前 session |
+| `browser_stuck` | CDP 端口无响应 | 关闭所有 CDP 页面，重置浏览器连接 |
+| `fake_response` | 最近 10 条中出现≥3 次假响应特征 | 切换备选模型（qwen3.5:4b） |
+| `dead_loop` | Gateway API `/health` 无响应 | 注入消息尝试唤醒 |
+
+## 状态流转
+
+```
+normal → healing（开始修复）→ normal（修复成功）
+                                        ↓ 失败
+                                   fix_count += 1
+                                        ↓ 累计≥3 次
+                                   restarting（重启 Gateway）→ recovering → normal
+```
